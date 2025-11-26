@@ -1,0 +1,273 @@
+# Windows 配置 pytesseract 的完整步骤
+
+## 步骤1：安装 Tesseract-OCR
+
+### 方法1：使用安装程序（推荐）
+
+1. **下载 Tesseract-OCR**
+   - 访问：https://github.com/UB-Mannheim/tesseract/wiki
+   - 下载 Windows 版本（如 `tesseract-ocr-w64-setup-5.3.3.20231005.exe`）
+
+2. **安装步骤**
+   - 运行安装程序
+   - 选择安装路径（建议使用默认路径：`C:\Program Files\Tesseract-OCR\`）
+   - **重要**：在组件选择页面，确保勾选以下内容：
+     - ✅ Additional script data
+     - ✅ Additional language data
+     - ✅ Chinese (Simplified) - 如果需要中文识别
+     - ✅ Chinese (Traditional) - 如果需要中文识别
+
+### 方法2：使用 Chocolatey（可选）
+
+```bash
+# 如果已安装 Chocolatey
+choco install tesseract
+```
+
+## 步骤2：配置系统环境变量
+
+### 方法1：自动配置（安装时勾选）
+- 在安装过程中勾选 **"Add to PATH"** 选项
+
+### 方法2：手动配置
+1. 右键点击"此电脑" → "属性"
+2. 点击"高级系统设置"
+3. 点击"环境变量"
+4. 在"系统变量"中找到 `Path`，点击"编辑"
+5. 点击"新建"，添加 Tesseract 安装路径：
+   ```
+   C:\Program Files\Tesseract-OCR
+   ```
+6. 点击"确定"保存
+
+## 步骤3：验证 Tesseract 安装
+
+打开命令提示符（cmd）或 PowerShell：
+
+```bash
+# 验证是否安装成功
+tesseract --version
+或
+tesseract -v
+
+# 查看支持的语言
+tesseract --list-langs
+```
+
+如果显示版本信息和语言列表，说明安装成功。
+
+## 步骤4：配置 Python 中的 pytesseract
+
+### 方法1：自动检测（推荐）
+如果 Tesseract 已添加到 PATH，pytesseract 会自动检测：
+
+```python
+import pytesseract
+from PIL import Image
+
+# 测试代码
+image = Image.open('test.png')
+text = pytesseract.image_to_string(image, lang='eng')
+print(text)
+```
+
+### 方法2：手动指定路径
+如果自动检测失败，需要手动指定 tesseract 路径：
+
+```python
+import pytesseract
+from PIL import Image
+
+# 设置 Tesseract 路径
+pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+
+# 测试
+image = Image.open('test.png')
+text = pytesseract.image_to_string(image, lang='eng')
+print(text)
+```
+
+## 步骤5：下载中文语言包
+
+如果需要识别中文，需要下载中文语言包：
+
+### 方法1：使用安装程序
+- 重新运行 Tesseract 安装程序
+- 在组件选择中勾选中文语言包
+
+### 方法2：手动下载
+1. 下载中文语言包：
+   - https://github.com/tesseract-ocr/tessdata
+   - 下载 `chi_sim.traineddata`（简体中文）
+   - 下载 `chi_tra.traineddata`（繁体中文）
+
+2. 将文件放入语言包目录：
+   ```
+   C:\Program Files\Tesseract-OCR\tessdata\
+   ```
+
+## 完整测试代码
+
+```python
+import pytesseract
+from PIL import Image, ImageGrab
+import pyautogui
+import os
+
+# 配置 Tesseract 路径（如果需要）
+# pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+
+def test_tesseract_installation():
+    """测试 Tesseract 安装"""
+    try:
+        # 测试版本
+        print("Tesseract 版本:", pytesseract.get_tesseract_version())
+        
+        # 测试可用语言
+        print("可用语言:", pytesseract.get_languages())
+        
+        return True
+    except Exception as e:
+        print(f"Tesseract 配置错误: {e}")
+        return False
+
+def screenshot_and_ocr(region=None, language='eng+chi_sim'):
+    """截图并识别文本"""
+    try:
+        # 截图
+        if region:
+            screenshot = pyautogui.screenshot(region=region)
+        else:
+            screenshot = pyautogui.screenshot()
+        
+        # 识别文本
+        text = pytesseract.image_to_string(screenshot, lang=language)
+        
+        # 获取详细结果
+        data = pytesseract.image_to_data(screenshot, lang=language, output_type=pytesseract.Output.DICT)
+        
+        print("识别的文本:")
+        print(text)
+        print("\n详细信息:")
+        for i, word in enumerate(data['text']):
+            if word.strip():
+                print(f"文本: '{word}', 置信度: {data['conf'][i]}")
+                
+        return text, data
+        
+    except Exception as e:
+        print(f"OCR 识别错误: {e}")
+        return None, None
+
+def create_test_image():
+    """创建测试图片"""
+    from PIL import Image, ImageDraw, ImageFont
+    
+    # 创建白色背景图片
+    img = Image.new('RGB', (400, 200), color='white')
+    draw = ImageDraw.Draw(img)
+    
+    # 添加文字（需要系统有中文字体）
+    try:
+        font = ImageFont.truetype("simhei.ttf", 24)  # 黑体
+    except:
+        font = ImageFont.load_default()
+    
+    draw.text((50, 50), "Hello World!", fill='black', font=font)
+    draw.text((50, 100), "你好世界!", fill='black', font=font)
+    
+    img.save('test_ocr.png')
+    return img
+
+if __name__ == "__main__":
+    # 测试安装
+    if test_tesseract_installation():
+        print("✅ Tesseract 配置成功!")
+        
+        # 创建测试图片
+        test_image = create_test_image()
+        
+        # 测试英文识别
+        print("\n🔤 英文识别测试:")
+        text = pytesseract.image_to_string(test_image, lang='eng')
+        print(text)
+        
+        # 测试中文识别
+        print("\n🔤 中文识别测试:")
+        text = pytesseract.image_to_string(test_image, lang='chi_sim')
+        print(text)
+        
+        # 测试截图识别
+        print("\n📸 截图识别测试:")
+        screenshot_and_ocr(region=(0, 0, 800, 600))
+    else:
+        print("❌ Tesseract 配置失败，请检查安装!")
+```
+
+## 常见问题解决
+
+### 问题1：`TesseractNotFoundError`
+```python
+# 解决方案：手动设置路径
+pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+```
+
+### 问题2：中文识别乱码
+```python
+# 确保安装了中文语言包
+# 使用正确的语言代码
+text = pytesseract.image_to_string(image, lang='chi_sim')  # 简体中文
+```
+
+### 问题3：识别准确率低
+```python
+# 图像预处理
+from PIL import Image, ImageEnhance, ImageFilter
+
+def preprocess_image(image):
+    # 转换为灰度
+    image = image.convert('L')
+    # 增强对比度
+    enhancer = ImageEnhance.Contrast(image)
+    image = enhancer.enhance(2.0)
+    return image
+
+processed_image = preprocess_image(screenshot)
+text = pytesseract.image_to_string(processed_image, lang='chi_sim+eng')
+```
+
+## 环境变量验证脚本
+
+```python
+import os
+import subprocess
+
+def check_environment():
+    """检查环境配置"""
+    print("=== 环境检查 ===")
+    
+    # 检查 PATH
+    path = os.environ.get('PATH', '')
+    tesseract_paths = [p for p in path.split(';') if 'tesseract' in p.lower()]
+    print("PATH 中的 Tesseract 路径:", tesseract_paths)
+    
+    # 检查 Tesseract 命令
+    try:
+        result = subprocess.run(['tesseract', '--version'], 
+                              capture_output=True, text=True)
+        print("Tesseract 版本检查:", result.stdout.split('\n')[0])
+    except FileNotFoundError:
+        print("❌ Tesseract 未在 PATH 中找到")
+        
+    # 检查语言包
+    try:
+        result = subprocess.run(['tesseract', '--list-langs'], 
+                              capture_output=True, text=True)
+        print("可用语言:", result.stdout)
+    except:
+        print("❌ 无法获取语言列表")
+
+check_environment()
+```
+
+按照以上步骤配置，应该可以成功在 Windows 上使用 pytesseract。如果遇到问题，建议优先使用 EasyOCR 作为替代方案。

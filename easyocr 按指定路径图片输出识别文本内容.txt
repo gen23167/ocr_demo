@@ -1,0 +1,210 @@
+# EasyOCR 按指定路径图片输出识别文本内容
+
+下面是一个使用 EasyOCR 从指定路径图片中识别文本内容的完整示例：
+
+## 安装 EasyOCR
+
+首先需要安装 EasyOCR 库：
+
+```bash
+pip install easyocr
+```
+
+## 基本使用示例
+
+```python
+import easyocr
+import os
+
+def ocr_from_image(image_path, languages=['ch_sim', 'en']):
+    """
+    从指定路径的图片中识别文本
+    
+    Args:
+        image_path (str): 图片文件路径
+        languages (list): 要识别的语言列表
+    
+    Returns:
+        list: 识别结果列表，每个元素为 (坐标, 文本, 置信度)
+    """
+    # 创建 EasyOCR 阅读器
+    reader = easyocr.Reader(languages)
+    
+    # 检查图片文件是否存在
+    if not os.path.exists(image_path):
+        print(f"错误: 图片文件 '{image_path}' 不存在")
+        return []
+    
+    # 执行 OCR 识别
+    try:
+        results = reader.readtext(image_path)
+        return results
+    except Exception as e:
+        print(f"识别过程中出现错误: {e}")
+        return []
+
+def print_ocr_results(results, image_path):
+    """
+    格式化打印 OCR 识别结果
+    """
+    print(f"\n=== 图片 '{image_path}' 的识别结果 ===")
+    
+    if not results:
+        print("未识别到任何文本")
+        return
+    
+    for i, (bbox, text, confidence) in enumerate(results, 1):
+        print(f"{i}. 文本: '{text}'")
+        print(f"   置信度: {confidence:.4f}")
+        print(f"   位置坐标: {bbox}")
+        print("-" * 50)
+
+# 使用示例
+if __name__ == "__main__":
+    # 指定图片路径
+    image_path = "example.jpg"  # 替换为你的图片路径
+    
+    # 执行 OCR 识别
+    results = ocr_from_image(image_path)
+    
+    # 打印结果
+    print_ocr_results(results, image_path)
+```
+
+## 进阶功能示例
+
+```python
+import easyocr
+import cv2
+import matplotlib.pyplot as plt
+
+def ocr_with_visualization(image_path, languages=['ch_sim', 'en']):
+    """
+    执行 OCR 并可视化识别结果
+    """
+    # 创建阅读器
+    reader = easyocr.Reader(languages)
+    
+    # 读取图片
+    image = cv2.imread(image_path)
+    image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    
+    # 执行 OCR
+    results = reader.readtext(image_path)
+    
+    # 可视化结果
+    plt.figure(figsize=(12, 8))
+    plt.imshow(image_rgb)
+    
+    for (bbox, text, confidence) in results:
+        # 提取边界框坐标
+        top_left = tuple(map(int, bbox[0]))
+        bottom_right = tuple(map(int, bbox[2]))
+        
+        # 在图片上绘制边界框
+        cv2.rectangle(image_rgb, top_left, bottom_right, (0, 255, 0), 2)
+        
+        # 添加文本标签
+        cv2.putText(image_rgb, f'{text} ({confidence:.2f})', 
+                   (top_left[0], top_left[1] - 10),
+                   cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 2)
+    
+    plt.imshow(image_rgb)
+    plt.axis('off')
+    plt.title('OCR 识别结果')
+    plt.show()
+    
+    return results
+
+def batch_ocr_from_folder(folder_path, languages=['ch_sim', 'en']):
+    """
+    批量处理文件夹中的所有图片
+    """
+    # 支持的图片格式
+    supported_formats = ['.jpg', '.jpeg', '.png', '.bmp', '.tiff', '.tif']
+    
+    # 获取文件夹中的所有图片文件
+    image_files = []
+    for file in os.listdir(folder_path):
+        if any(file.lower().endswith(fmt) for fmt in supported_formats):
+            image_files.append(os.path.join(folder_path, file))
+    
+    if not image_files:
+        print(f"在文件夹 '{folder_path}' 中未找到支持的图片文件")
+        return
+    
+    # 创建 OCR 阅读器
+    reader = easyocr.Reader(languages)
+    
+    # 批量处理
+    all_results = {}
+    for image_file in image_files:
+        print(f"\n处理图片: {image_file}")
+        try:
+            results = reader.readtext(image_file)
+            all_results[image_file] = results
+            print_ocr_results(results, image_file)
+        except Exception as e:
+            print(f"处理图片 '{image_file}' 时出错: {e}")
+    
+    return all_results
+
+# 使用示例
+if __name__ == "__main__":
+    # 单张图片识别
+    image_path = "example.jpg"
+    results = ocr_from_image(image_path)
+    print_ocr_results(results, image_path)
+    
+    # 带可视化的识别
+    # results = ocr_with_visualization(image_path)
+    
+    # 批量处理文件夹
+    # folder_path = "images_folder"  # 替换为你的文件夹路径
+    # batch_results = batch_ocr_from_folder(folder_path)
+```
+
+## 输出结果到文件
+
+```python
+def save_ocr_results_to_file(results, image_path, output_file="ocr_results.txt"):
+    """
+    将 OCR 结果保存到文本文件
+    """
+    with open(output_file, 'w', encoding='utf-8') as f:
+        f.write(f"图片路径: {image_path}\n")
+        f.write("识别结果:\n")
+        f.write("=" * 50 + "\n")
+        
+        for i, (bbox, text, confidence) in enumerate(results, 1):
+            f.write(f"{i}. 文本: '{text}'\n")
+            f.write(f"   置信度: {confidence:.4f}\n")
+            f.write(f"   位置: {bbox}\n")
+            f.write("-" * 30 + "\n")
+    
+    print(f"结果已保存到: {output_file}")
+
+# 使用示例
+image_path = "example.jpg"
+results = ocr_from_image(image_path)
+save_ocr_results_to_file(results, image_path, "output.txt")
+```
+
+## 参数说明
+
+- `languages`: 指定要识别的语言，例如：
+  - `['ch_sim', 'en']`: 中文简体和英文
+  - `['en']`: 仅英文
+  - `['ja', 'en']`: 日文和英文
+
+- 其他可选参数：
+  - `gpu`: 是否使用 GPU（True/False）
+  - `detail`: 是否返回详细信息（0 或 1）
+
+## 注意事项
+
+1. 首次使用某种语言时，EasyOCR 会自动下载相应的模型文件
+2. 确保图片路径正确且图片格式受支持
+3. 对于复杂的图片，可能需要预处理（如调整大小、增强对比度等）以提高识别准确率
+
+这个示例提供了从基本到进阶的 EasyOCR 使用方法，你可以根据具体需求选择合适的功能。
